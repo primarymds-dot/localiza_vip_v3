@@ -1,0 +1,45 @@
+# Exemplo Apache VirtualHost — Localiza VIP (VPS Linux + Cloudflare)
+# Copie para /etc/apache2/sites-available/localiza-vip.conf
+
+<VirtualHost *:80>
+    ServerName painel.seudominio.com
+    Redirect permanent / https://painel.seudominio.com/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName painel.seudominio.com
+    DocumentRoot /var/www/localiza_vip/public
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/painel.seudominio.com/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/painel.seudominio.com/privkey.pem
+
+    # Ocultar assinatura do servidor
+    ServerTokens Prod
+    ServerSignature Off
+
+    <Directory /var/www/localiza_vip/public>
+        AllowOverride All
+        Require all granted
+        Options -Indexes
+    </Directory>
+
+    # Cloudflare: repassar IP real (mod_remoteip)
+    RemoteIPHeader CF-Connecting-IP
+    RemoteIPTrustedProxy 103.21.244.0/22
+    RemoteIPTrustedProxy 103.22.200.0/22
+    # ... demais faixas: https://www.cloudflare.com/ips/
+
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+
+    ErrorLog ${APACHE_LOG_DIR}/localiza-vip-error.log
+    CustomLog ${APACHE_LOG_DIR}/localiza-vip-access.log combined
+</VirtualHost>
+
+# Habilitar módulos:
+#   a2enmod ssl rewrite headers remoteip
+#   a2ensite localiza-vip
+#   systemctl reload apache2

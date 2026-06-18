@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect x="20" y="26" width="88" height="76" rx="8" fill="#2563EB" stroke="#1A1A1A" stroke-width="2.5"/>
+  <rect x="26" y="32" width="76" height="64" rx="6" fill="#93C5FD" stroke="#1A1A1A" stroke-width="2"/>
+  <rect x="26" y="32" width="76" height="18" rx="6" fill="#FBBF24" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="64" y="46" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" font-weight="700" fill="#1A1A1A">CRLV / DUT</text>
+  <path d="M34 58h60M34 68h48M34 78h52" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+  <rect x="34" y="84" width="60" height="12" rx="3" fill="#22C55E" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="64" y="93" text-anchor="middle" font-family="monospace" font-size="7" font-weight="700" fill="#FDE68A">RENAVAM</text>
+  <circle cx="96" cy="30" r="10" fill="#F97316" stroke="#1A1A1A" stroke-width="2"/>
+  <path d="M90 30h12M96 24v12" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+</svg>

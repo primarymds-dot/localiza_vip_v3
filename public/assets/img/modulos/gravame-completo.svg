@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <path d="M64 14l42 18v32c0 24-18 38-42 46-24-8-42-22-42-46V32l42-18z" fill="#2563EB" stroke="#1A1A1A" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="28" y="58" width="56" height="26" rx="6" fill="#3B82F6" stroke="#1A1A1A" stroke-width="2"/>
+  <path d="M38 58V46c0-4 3-7 7-7h18c4 0 7 3 7 7v12" stroke="#1A1A1A" stroke-width="2"/>
+  <circle cx="40" cy="70" r="5" fill="#334155" stroke="#1A1A1A" stroke-width="1.5"/>
+  <circle cx="72" cy="70" r="5" fill="#334155" stroke="#1A1A1A" stroke-width="1.5"/>
+  <rect x="78" y="52" width="20" height="24" rx="4" fill="#22C55E" stroke="#1A1A1A" stroke-width="2"/>
+  <path d="M84 64v8M79 68h10" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+  <rect x="36" y="90" width="56" height="10" rx="3" fill="#FBBF24" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="64" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="6" font-weight="700" fill="#1A1A1A">GRAVAME</text>
+</svg>

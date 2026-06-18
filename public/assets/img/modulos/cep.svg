@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <path d="M20 88c0-24 20-44 44-44s44 20 44 44" fill="#86EFAC" stroke="#1A1A1A" stroke-width="2.5"/>
+  <ellipse cx="64" cy="52" rx="36" ry="26" fill="#22C55E" stroke="#1A1A1A" stroke-width="2.5"/>
+  <path d="M32 52c0-14 14-24 32-24s32 10 32 24" fill="#4ADE80" stroke="#1A1A1A" stroke-width="2"/>
+  <path d="M64 14c-20 0-36 16-36 36 0 0 36-10 36-10s36 10 36 10c0-20-16-36-36-36z" fill="#3B82F6" stroke="#1A1A1A" stroke-width="2.5"/>
+  <circle cx="64" cy="50" r="10" fill="#FBBF24" stroke="#1A1A1A" stroke-width="2.5"/>
+  <circle cx="64" cy="50" r="4" fill="#22C55E" stroke="#1A1A1A" stroke-width="1.5"/>
+  <rect x="44" y="96" width="40" height="12" rx="3" fill="#FDE68A" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="64" y="105" text-anchor="middle" font-family="Arial,sans-serif" font-size="7" font-weight="700" fill="#1A1A1A">CEP</text>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <path d="M32 92h64" stroke="#64748B" stroke-width="5" stroke-linecap="round"/>
+  <rect x="44" y="88" width="40" height="6" rx="2" fill="#94A3B8" stroke="#1A1A1A" stroke-width="1.5"/>
+  <path d="M56 88V46" stroke="#1A1A1A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M38 46h36l-7-16H45l-7 16z" fill="#F97316" stroke="#1A1A1A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M74 42l18 22" stroke="#1A1A1A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 42l18 22" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="18" y="52" width="28" height="20" rx="4" fill="#3B82F6" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="32" y="66" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" font-weight="700" fill="#FDE68A">LOT</text>
+</svg>

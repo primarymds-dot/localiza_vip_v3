@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect x="22" y="28" width="64" height="80" rx="8" fill="#2563EB" stroke="#1A1A1A" stroke-width="2.5"/>
+  <rect x="28" y="34" width="52" height="68" rx="6" fill="#93C5FD" stroke="#1A1A1A" stroke-width="2"/>
+  <path d="M36 50h36M36 62h28" stroke="#1A1A1A" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="52" cy="82" rx="14" ry="8" fill="#F97316" stroke="#1A1A1A" stroke-width="2"/>
+  <text x="52" y="85" text-anchor="middle" font-family="Arial,sans-serif" font-size="6" font-weight="700" fill="#FDE68A" transform="rotate(-12 52 82)">CANCELADO</text>
+  <circle cx="96" cy="64" r="18" fill="#EF4444" stroke="#1A1A1A" stroke-width="2.5"/>
+  <path d="M88 64h16M96 56v16" stroke="#FDE68A" stroke-width="3" stroke-linecap="round"/>
+</svg>

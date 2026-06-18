@@ -1,0 +1,641 @@
+================================================================================
+RELATÓRIO COMPLETO DE AUDITORIA — LOCALIZA VIP
+================================================================================
+Data da auditoria : 13/06/2026
+Modo              : SOMENTE LEITURA / DIAGNÓSTICO (nenhuma correção aplicada)
+Projeto           : C:\Users\FERNANDO\Desktop\localiza_vip
+Stack             : Laravel 10.x + Livewire 3.0.2 (beta) + MariaDB 10.4.32 (XAMPP)
+Banco configurado : localiza_vip (MySQL/MariaDB em 127.0.0.1:3306)
+================================================================================
+
+
+================================================================================
+1. BACKUP
+================================================================================
+
+STATUS: NÃO CONCLUÍDO AUTOMATICAMENTE NESTA SESSÃO
+
+Motivo:
+- O terminal do ambiente de auditoria retornou erro -1073740791 em todos os
+  comandos (PowerShell/CMD), impedindo robocopy e mysqldump automáticos.
+- Pasta Google Drive não encontrada nos caminhos padrão:
+    C:\Users\FERNANDO\Google Drive
+    C:\Users\FERNANDO\Google Drive\My Drive
+    G:\My Drive
+    G:\Google Drive
+    D:\Google Drive
+- OneDrive existe mas está praticamente vazio (apenas metadados).
+
+Caminho solicitado pelo usuário que NÃO EXISTE:
+- C:\xampp\mysql_corrompido  →  pasta ausente no sistema
+
+AÇÃO NECESSÁRIA (executar manualmente no PowerShell do usuário):
+- Script completo de backup foi preparado na conversa de auditoria.
+- Destino: primeira pasta Google Drive encontrada OU
+  C:\Users\FERNANDO\Desktop\LOCALIZA_BACKUP_FALLBACK
+- Nome da pasta: LOCALIZA_BACKUP_YYYYMMDD_HHMMSS
+
+Conteúdo obrigatório do backup (checklist):
+  [ ] Projeto completo (robocopy de localiza_vip)
+  [ ] .env e .env.example
+  [ ] Logs Laravel (storage/logs)
+  [ ] Configs XAMPP (apache/conf, my.ini, php.ini)
+  [ ] Dump SQL (--all-databases) OU cópia de C:\xampp\mysql\data
+  [ ] Documentar ausência de mysql_corrompido
+
+PRIORIDADE: P0 — CRÍTICO (executar antes de qualquer correção)
+
+
+================================================================================
+2. VISÃO GERAL DO PROJETO
+================================================================================
+
+Tipo        : Painel SaaS de consultas (CPF, veículos, CEP, CNPJ, etc.)
+Framework   : Laravel 10.10
+PHP         : ^8.1 (composer.json)
+Frontend    : Livewire 3 + Blade + assets estáticos em public/assets
+Auth        : Laravel session + Spatie Permission (roles)
+Pagamentos  : Mercado Pago + Asaas + PIX estático
+API externa : SQLite dados.db + APIs públicas (ViaCEP, BrasilAPI, IP)
+
+Estrutura principal:
+  app/Models/          → 8 modelos Eloquent
+  app/Livewire/        → 25 componentes (painel administrativo)
+  app/Http/Controllers → 11 controllers
+  app/Services/        → Consultas veiculares e públicas
+  app/Support/         → Lógica de créditos, limites, notificações, boot DB
+  database/migrations/ → 18 migrations próprias
+  routes/web.php       → Rotas Livewire com middleware role
+  routes/api.php       → API consulta, cron, callbacks MP/Asaas
+
+Roles definidas (RolesCatalog):
+  Master, Vendedor, Cliente, API
+
+Rotas web protegidas por:
+  - middleware auth
+  - middleware role:Master|Vendedor|Cliente
+  - middleware validar.acesso (vencimento/status)
+
+
+================================================================================
+3. BANCO DE DADOS
+================================================================================
+
+3.1 Conexões configuradas (.env / config/database.php)
+------------------------------------------------------------------
+  mysql (default)     → DB_DATABASE=localiza_vip
+  dados_externo       → SQLite (default: C:\Users\FERNANDO\Desktop\dados.db)
+                        NOTA: DADOS_EXTERNO_DATABASE não está no .env atual,
+                        apenas no .env.example. O arquivo dados.db EXISTE no Desktop.
+
+3.2 Bancos encontrados em C:\xampp\mysql\data
+------------------------------------------------------------------
+  - localiza_vip   ← banco ATIVO do projeto
+  - localiza       ← banco LEGADO (schema diferente, não usado pelo .env atual)
+  - phpmyadmin
+  - test
+  - mysql (sistema)
+  - performance_schema
+
+3.3 Tabelas em localiza_vip (via arquivos de dados MySQL)
+------------------------------------------------------------------
+Confirmadas (arquivos .frm / .ibd):
+  - configuracoes
+  - failed_jobs
+  - historico_consultas
+  - historico_transferencias
+  - migrations
+  - modulos
+  - model_has_permissions
+  - model_has_roles
+  - pedidos
+  - permissions
+  - personal_access_tokens
+  - planos
+  - role_has_permissions
+  - roles
+  - users
+  - notificacoes_globais
+
+Tabelas esperadas pelas migrations mas status incerto sem mysqldump ao vivo:
+  - password_reset_tokens (migration existe; arquivo não listado explicitamente)
+
+3.4 Divergências SCHEMA código × banco (histórico de erros)
+------------------------------------------------------------------
+  ERRO (09/06): historico_transferencias não existia
+    → Posteriormente criada (via migration ou EnsureHistoricoTransferencias)
+    → Arquivo historico_transferencias.frm/.ibd agora presente
+
+  ERRO (12/06): coluna qtd_mensal ausente em modulos
+    → EnsureModuloLimites tenta criar em runtime no AppServiceProvider::boot
+
+  ERRO (12/06): coluna tipo_cobranca ausente em modulos
+    → EnsureModuloLimites tenta criar em runtime
+
+  ERRO (09/06): coluna api_nome ausente em historico_consultas
+    → Query antiga no código; coluna NÃO existe na migration original
+    → Código atual NÃO referencia api_nome (possível correção parcial)
+
+  ERRO (12/06): notificacoes_globais
+    → Tabela criada (log INFO em 12/06 21:13:16)
+
+3.5 Migrations pendentes / execução
+------------------------------------------------------------------
+  NÃO foi executado php artisan migrate (conforme instrução).
+  O projeto usa classes Ensure* no boot que ALTERAM o schema em runtime:
+    - EnsureHistoricoTransferencias (cria tabela + colunas auditoria)
+    - EnsureModuloLimites (qtd_mensal, tipo_cobranca)
+    - EnsureNotificacoesGlobais
+  RISCO: mistura migration + DDL em boot pode causar inconsistência e falha
+  total da aplicação quando MySQL está offline (erro em 13/06 14:10:26).
+
+3.6 Banco legado "localiza"
+------------------------------------------------------------------
+  Contém tabelas de outra versão/arquitetura:
+    plans, subscriptions, credit_transactions, modulo_creditos,
+    consultas_diarias, plano_modulos, modules, etc.
+  NÃO é referenciado pelo .env atual. Manter apenas como referência histórica.
+
+
+================================================================================
+4. MODELOS, CONTROLLERS, ROTAS
+================================================================================
+
+4.1 Modelos (app/Models/)
+------------------------------------------------------------------
+  User, Modulo, Plano, Pedido, Configuracao,
+  Historico_consulta, Historico_transferencia, NotificacaoGlobal
+  Externo: Individuos, Enderecos, Telefones, Emails, Veiculo (SQLite)
+
+4.2 Controllers principais
+------------------------------------------------------------------
+  BuscarDadosController    → motor de consultas (SQLite + APIs públicas)
+  ApiBuscaDados            → API REST para clientes role API
+  ModulosController        → lista estática de módulos permitidos
+  CronController           → pedidos MP/Asaas, tokens
+  MpController / AsaasController → callbacks pagamento
+  NotificacaoGlobalController → salvar notificação global
+  TelegramController, PixStaticoController, GeradorPWAController
+
+4.3 Rotas Web (routes/web.php)
+------------------------------------------------------------------
+  /                     → Login
+  /home                 → Home (módulos)
+  /historico            → Histórico consultas + transferências
+  /consulta/{modulo}    → Consulta (Cliente)
+  /pedidos, /pedido/{id}→ Pedidos (Master/Vendedor)
+  /clientes, /planos    → Gestão clientes/planos vendedor
+  /vendedores           → Master
+  /clienteapi, /historicoapi → Master
+  /master, /configuracao, /politicas, /termos, /modulos, /planosMaster
+
+4.4 Rotas API (routes/api.php)
+------------------------------------------------------------------
+  POST /consulta         → ApiBuscaDados::consulta
+  POST /consultaPoup     → ApiBuscaDados::consultaPoup
+  GET  /cron             → CronController (pagamentos)
+  POST /callbackmp/{id}  → Mercado Pago
+  GET  /consulta/{id}    → MP status
+  POST /callbackasaas    → Asaas
+
+
+================================================================================
+5. ERROS LARAVEL (storage/logs/laravel.log)
+================================================================================
+
+Total de entradas local.ERROR: 42
+
+5.1 Erros por categoria
+------------------------------------------------------------------
+
+A) MYSQL INDISPONÍVEL — SQLSTATE[HY000] [2002] (conexão recusada)
+   Datas: 11/06 12:37, 12:38 | 13/06 14:10
+   Causa: MySQL/XAMPP parado ou porta 3306 inacessível
+   Impacto: artisan, boot AppServiceProvider, login, todo o sistema
+
+B) TABELA AUSENTE — historico_transferencias (42S02)
+   Datas: 09/06 (4x) | 12/06 14:50
+   SQL: INSERT/SELECT em historico_transferencias
+   Impacto: transferência de créditos e histórico de transferências
+   Status atual: tabela aparenta existir nos arquivos MySQL
+
+C) COLUNA AUSENTE — api_nome em historico_consultas (42S22)
+   Data: 09/06 21:14
+   Impacto: dashboard/estatística API (código possivelmente corrigido depois)
+
+D) COLUNA AUSENTE — qtd_mensal em modulos (42S22)
+   Data: 12/06 15:20
+   Impacto: edição de limites mensais de módulos
+
+E) SSL / cURL error 60 — certificado CA
+   Datas: 12/06 13:14 a 14:08 (múltiplas ocorrências)
+   URLs: viacep.com.br, brasilapi.com.br
+   CA testados sem sucesso: xampp curl-ca-bundle, storage/app/cacert.pem,
+   phpMyAdmin cacert, C:\certs\cacert.pem (existe mas PHP não aplicou)
+   Impacto: módulos CEP, CNPJ, IP via API pública FALHAM
+
+F) NOTIFICAÇÃO GLOBAL — ativo sempre false
+   Datas: 12-13/06 (dezenas de logs DEBUG)
+   Sintoma: notificação salva com ativo=0; nunca exibida no painel
+   Logs mostram wire:model enviando ativo:false no salvamento
+
+G) NOTIFICAÇÃO GLOBAL — TypeError salvar() retorna null
+   Datas: 12/06 14:40, 21:07, 21:08
+   Arquivo: NotificacaoGlobalController.php:58 (versão anterior)
+
+H) MÓDULOS — Call to member function update() on null
+   Datas: 12/06 14:22 a 17:19 (8 ocorrências)
+   Arquivo: Modulos.php (linhas 82-90 em versões anteriores)
+   Causa: estado Livewire perdido ao editar módulo
+
+I) LIVEWIRE — Can't set model as property if not persisted
+   Datas: 09/06 17:00, 17:10
+   Impacto: componentes com model Eloquent não persistido
+
+J) LOGIN — Attempt to read property "nome" on null
+   Datas: 09/06 16:47, 16:48
+   Caminho antigo: localiza-vip\localiza\ (instalação anterior)
+   Causa: Configuracao::current() retornando null na tela de login
+
+K) FATAL — Trait RulesModulosTrait not found
+   Data: 12/06 15:14
+   Arquivo: Planos.php (resolvido depois — trait existe agora)
+
+L) ROTA INVÁLIDA — Invalid route action Consulta
+   Data: 12/06 15:15
+   Causa provável: autoload/cache corrompido durante deploy
+
+
+================================================================================
+6. ERROS PHP
+================================================================================
+
+Identificados via laravel.log (não há log PHP separado analisado):
+  - ViewException / ErrorException (login nome null)
+  - QueryException (SQL)
+  - RequestException Guzzle (SSL)
+  - TypeError (NotificacaoGlobalController)
+  - Error (update on null)
+  - FatalError (trait not found — transitório)
+
+MySQL error log (C:\xampp\mysql\data\mysql_error.log):
+  - 28/05/2026: FATAL InnoDB semaphore wait > 600s — servidor derrubado
+  - Múltiplos "Starting crash recovery" (histórico de desligamentos abruptos)
+  - 13/06/2026 20:19:09: crash recovery + redo log resize (último boot)
+
+RISCO DE CORRUPÇÃO: ALTO — histórico de crash InnoDB e recovery frequente.
+
+
+================================================================================
+7. ERROS JAVASCRIPT
+================================================================================
+
+  - Nenhum log JS dedicado encontrado no projeto.
+  - Não há pasta node_modules (npm install não executado / assets pré-compilados).
+  - Frontend usa jQuery, Select2, Livewire, plugins em public/assets/plugins/.
+  - Erros JS do browser NÃO puderam ser capturados em modo somente leitura.
+  - Possível ponto de falha: funções chamadas via $this->js() (copiarJs, minimizarModal)
+    dependem de scripts inline nas views — validar no browser.
+
+
+================================================================================
+8. CONSULTAS SQL COM FALHA (resumo)
+================================================================================
+
+  1. INSERT historico_transferencias — tabela inexistente (09/06)
+  2. SELECT COUNT historico_transferencias — tabela inexistente (12/06)
+  3. SELECT api_nome FROM historico_consultas — coluna inexistente (09/06)
+  4. UPDATE modulos SET qtd_mensal — coluna inexistente (12/06)
+  5. SELECT roles / information_schema — MySQL offline (11/06, 13/06)
+  6. Consultas HTTPS externas — falha SSL, não SQL
+
+
+================================================================================
+9. MÓDULOS DE CONSULTA
+================================================================================
+
+Módulos painel (ModulosController::moduloConsulta):
+  cpf, rg, nome, pais, telefone, placa, chassi, cnpj, cep, email, cnh, ip
+
+Módulos API (moduloApi — sem chassi/ip):
+  cpf, rg, nome, pais, telefone, placa, cnpj, cep, email, cnh
+
+Status por tipo:
+------------------------------------------------------------------
+FUNCIONANDO (quando MySQL + dados.db OK):
+  - cpf, rg, nome, pais, telefone, email → SQLite dados.db
+  - placa, chassi → serviços veiculares internos
+
+PROBLEMÁTICO / PARCIAL:
+  - cep, cnpj, ip → APIs públicas (falha SSL cURL 60 em 12/06)
+  - cnpj (painel, base interna) → retorna "Módulo ainda não configurado na base"
+
+MANUTENÇÃO:
+  - Controlado por campo modulos.status = 'Manutenção'
+
+LIMITES:
+  - qtd_diaria, qtd_mensal por módulo (LimiteConsultaModulo)
+  - Colunas podem faltar se EnsureModuloLimites não rodou
+
+
+================================================================================
+10. APIs CONFIGURADAS
+================================================================================
+
+10.1 API REST própria (Sanctum instalado, auth por email+senha+role API)
+------------------------------------------------------------------
+  Endpoints: POST /api/consulta, POST /api/consultaPoup
+  Validações: role API, modulos_api JSON no user, status_api, vencimento_api,
+              limite_api diário
+  Throttle: customthrottle 60 req/min
+
+10.2 Pagamentos
+------------------------------------------------------------------
+  Mercado Pago: callback POST /api/callbackmp/{pedidoid}
+  Asaas: callback POST /api/callbackasaas
+  Cron GET /api/cron verifica pedidos pendentes
+
+10.3 APIs externas de consulta
+------------------------------------------------------------------
+  ViaCEP      → ConsultaCepViaCepService
+  BrasilAPI   → ConsultaCnpjBrasilApiService
+  IP API      → ConsultaIpApiService
+  Telegram    → irazasyed/telegram-bot-sdk (configurar token)
+  Turnstile   → Cloudflare (TURNSTILE_* vazios no .env)
+
+10.4 Migração API pivot → users
+------------------------------------------------------------------
+  Migration 2026_04_23 migra api_x_clienteapis → campos em users
+  (modulos_api, valor_api, vencimento_api, status_api, limite_api)
+  Tabela pivot removida após migração
+
+
+================================================================================
+11. CONSUMO DE CRÉDITOS
+================================================================================
+
+Mecanismo (CobrancaConsultaModulo + TransferenciaCredito):
+  - Campo users.saldo (decimal)
+  - tipo_cobranca em modulos: 'plano' (incluso) ou 'prepago' (débito)
+  - Master: consultas gratuitas, transferência sem debitar origem
+  - Vendedor: transfere para clientes próprios (debita saldo)
+  - Cliente: paga créditos em módulos prepago
+
+Histórico:
+  - historico_consultas (valor, status, modulo, painel_ou_api)
+  - historico_transferencias (origem_id, destino_id, valor, auditoria)
+
+Problemas históricos:
+  - Transferências falhavam sem tabela historico_transferencias
+  - Risco de crédito transferido sem registro se tabela ausente no momento
+
+
+================================================================================
+12. PLANOS
+================================================================================
+
+Tabela: planos (nome, periodo dias, valor, ordem)
+Uso:
+  - Vendedor cadastra planos para clientes
+  - ControleAcesso::diasPorValorPlano() mapeia valor pago → dias de acesso
+  - data_vencimento em users controla expiração
+  - Renovação via pedidos pagos (MP/Asaas)
+
+Planos Master: rota /planosMaster (PlanosMaster\Planos)
+
+
+================================================================================
+13. USUÁRIOS (evidências em logs — sem query ao banco)
+================================================================================
+
+Usuários referenciados nos logs recentes:
+  ID 1 — role Master, nome null
+  ID 3 — role Vendedor, nome "chorao vendedor"
+
+Roles esperadas: Master, Vendedor, Cliente, API
+Comandos artisan disponíveis para gestão:
+  app:seed-roles, app:ensure-master, app:fix-master-roles, app:access-check
+
+Middleware validar.acesso bloqueia vencidos/desativados.
+
+
+================================================================================
+14. VENDEDORES
+================================================================================
+
+Componente: app/Livewire/Vendedores/Vendedores.php
+  - CRUD vendedores (role Vendedor)
+  - Transferência de créditos (TransferenciaCreditoTrait)
+  - status_vendedor, data_vencimento, saldo
+  - vendedor_id em clientes para vínculo
+
+Restrições TransferenciaCredito:
+  Master → Vendedor ou Cliente
+  Vendedor → apenas Clientes com vendedor_id = origem
+
+
+================================================================================
+15. INTEGRAÇÕES EXTERNAS
+================================================================================
+
+  [x] Mercado Pago (token em users.acess_token_mp, pedidos)
+  [x] Asaas (users.token_asaas)
+  [x] PIX estático (piggly/php-pix)
+  [x] SQLite dados.db (consultas CPF/RG/etc.)
+  [x] ViaCEP / BrasilAPI / IP-API (com falha SSL)
+  [x] DomPDF (export PDF consultas)
+  [x] Intervention Image (upload logos)
+  [x] Telegram SDK (verificar se token configurado)
+  [ ] Cloudflare Turnstile (chaves vazias)
+  [ ] AWS S3 (credenciais vazias)
+  [ ] Pusher (vazio)
+  [ ] Mail real (MAIL_MAILER=log)
+
+
+================================================================================
+16. PERMISSÕES
+================================================================================
+
+Pacote: spatie/laravel-permission v5.10
+Guard: web
+Middleware: role, permission, role_or_permission
+
+RolesCatalog define permissões por rota (home.access, consulta.access, etc.)
+
+Rotas web usam role:Master|Vendedor|Cliente — role API NÃO acessa painel web.
+
+Inconsistência:
+  - Notificação global permite público Sub-Revendedor/Revendedor
+  - RolesCatalog NÃO define Sub-Revendedor nem Revendedor como roles seed
+
+
+================================================================================
+17. ARQUIVOS FALTANDO / AMBIENTE
+================================================================================
+
+  [!] Google Drive — não localizado para backup automático
+  [!] C:\xampp\mysql_corrompido — não existe
+  [!] node_modules — ausente (npm install não rodado; Vite não buildado)
+  [!] public/storage — symlink provavelmente ausente (há fallback em web.php)
+  [!] DADOS_EXTERNO_DATABASE — ausente no .env (usa default do config)
+  [OK] vendor/ — presente (composer install já executado)
+  [OK] composer.lock — presente
+  [OK] .env — presente com APP_KEY configurada
+  [OK] C:\Users\FERNANDO\Desktop\dados.db — existe
+  [OK] C:\certs\cacert.pem — existe
+  [OK] storage/app/cacert.pem — existe
+
+
+================================================================================
+18. DEPENDÊNCIAS COMPOSER
+================================================================================
+
+Principais (composer.json):
+  laravel/framework ^10.10
+  livewire/livewire 3.0.*@beta  → instalado v3.0.2 (BETA — risco estabilidade)
+  spatie/laravel-permission ^5.10
+  spatie/laravel-activitylog ^4.7
+  guzzlehttp/guzzle ^7.2
+  barryvdh/laravel-dompdf ^2.0
+  intervention/image ^2.7
+  irazasyed/telegram-bot-sdk ^3.14
+  piggly/php-pix ^2.0
+  ryangjchandler/laravel-cloudflare-turnstile ^1.1
+  laravel/sanctum ^3.2
+
+Dev:
+  barryvdh/laravel-debugbar, phpunit ^10.1, laravel/pint
+
+Observações:
+  - Livewire 3 beta já causou erros (ModelSynth, model não persistido)
+  - PHP ^8.1 compatível com XAMPP atual
+
+
+================================================================================
+19. RISCOS DE CORRUPÇÃO DE DADOS
+================================================================================
+
+CRÍTICO:
+  1. Histórico InnoDB crash (mysql_error.log 28/05 — semaphore timeout)
+  2. DDL automático no boot (Ensure*) sem migration formal
+  3. Transferência de créditos em transação — se histórico falhar após
+     update de saldo em versões antigas, inconsistência financeira
+  4. Dois bancos (localiza + localiza_vip) — risco de restaurar o errado
+
+ALTO:
+  5. MySQL parado impede boot da aplicação (EnsureHistoricoTransferencias)
+  6. Ausência de backup confirmado nesta sessão
+  7. mysql_corrompido referenciado pelo usuário mas inexistente — investigar
+     se cópia foi perdida ou nunca criada
+
+MÉDIO:
+  8. APP_DEBUG=true em produção (se deployado)
+  9. Schema drift (colunas criadas em runtime vs migrations)
+  10. Banco legado "localiza" com dados paralelos
+
+
+================================================================================
+20. O QUE ESTÁ FUNCIONANDO
+================================================================================
+
+  [OK] Estrutura Laravel completa com vendor instalado
+  [OK] Autenticação e roles Spatie (quando MySQL online)
+  [OK] Painel Home listando módulos (logs 13/06 20:20+)
+  [OK] Login Master e Vendedor (usuários 1 e 3 ativos recentemente)
+  [OK] Configuração geral (salvar config — exceto notificação ativa)
+  [OK] Motor de consulta SQLite para módulos cadastrais
+  [OK] Rotas web/api definidas e organizadas
+  [OK] Comandos artisan de diagnóstico (app:doctor, app:access-check, etc.)
+  [OK] Tabela historico_transferencias presente nos arquivos MySQL
+  [OK] Tabela notificacoes_globais criada
+  [OK] Certificados CA existem no disco (configuração PHP é o problema)
+
+
+================================================================================
+21. O QUE NÃO ESTÁ FUNCIONANDO / DEGRADADO
+================================================================================
+
+  [FALHA] Backup automático para Google Drive (terminal indisponível)
+  [FALHA] Consultas CEP/CNPJ/IP via HTTPS (SSL cURL 60)
+  [FALHA] Notificação global — não exibe (ativo permanece false)
+  [FALHA] MySQL quando serviço XAMPP parado — app não inicia
+  [FALHA] CNPJ consulta interna (base SQLite) — não configurado
+  [PARCIAL] Edição de módulos — erros intermitentes update() on null (12/06)
+  [PARCIAL] Histórico API stats com api_nome (erro antigo)
+  [PARCIAL] npm/Vite — node_modules ausente
+  [PARCIAL] symlink storage — usa fallback route
+  [AUSENTE] pasta mysql_corrompido
+  [AUSENTE] Google Drive nos caminhos padrão
+
+
+================================================================================
+22. CORREÇÕES NECESSÁRIAS (SEM APLICAR — APENAS DIAGNÓSTICO)
+================================================================================
+
+PRIORIDADE P0 — CRÍTICO (fazer primeiro)
+------------------------------------------------------------------
+  P0.1  Executar backup manual completo (script PowerShell) para Google Drive
+  P0.2  Garantir MySQL/XAMPP estável — investigar crash InnoDB 28/05
+  P0.3  Validar integridade tabelas localiza_vip (CHECK TABLE / mysqlcheck)
+  P0.4  Documentar localização real do Google Drive no PC do usuário
+
+PRIORIDADE P1 — ALTA
+------------------------------------------------------------------
+  P1.1  Corrigir SSL PHP: alinhar curl.cainfo e openssl.cafile no php.ini
+        com C:\certs\cacert.pem (reiniciar Apache)
+  P1.2  Sincronizar schema: rodar migrations pendentes OU consolidar Ensure*
+        (qtd_mensal, tipo_cobranca, historico_transferencias auditoria)
+  P1.3  Remover DDL do AppServiceProvider::boot ou envolver em try/catch
+        para não derrubar app quando MySQL offline
+  P1.4  Investigar notificação global: checkbox wire:model.boolean não
+        persiste ativo=true (bug Livewire/formulário)
+
+PRIORIDADE P2 — MÉDIA
+------------------------------------------------------------------
+  P2.1  Adicionar DADOS_EXTERNO_DATABASE ao .env explicitamente
+  P2.2  Criar symlink storage ou manter documentado o fallback
+  P2.3  npm install && npm run build (se usar Vite em produção)
+  P2.4  Revisar Modulos.php — garantir id no payload ao atualizar (fix null)
+  P2.5  Configurar Turnstile se login público exigir captcha
+  P2.6  Atualizar Livewire 3 beta → versão estável quando disponível
+
+PRIORIDADE P3 — BAIXA
+------------------------------------------------------------------
+  P3.1  Remover logs DEBUG NOTIFICACAO_GLOBAL_DEBUG em produção
+  P3.2  Alinhar roles Sub-Revendedor/Revendedor com RolesCatalog
+  P3.3  Configurar mail real (atualmente log)
+  P3.4  Arquivar ou remover banco legado "localiza" após confirmar obsolescência
+  P3.5  APP_DEBUG=false em ambiente de produção
+
+
+================================================================================
+23. COMANDOS ÚTEIS PARA PRÓXIMA FASE (NÃO EXECUTADOS NESTA AUDITORIA)
+================================================================================
+
+  php artisan app:doctor
+  php artisan app:access-check
+  php artisan migrate:status
+  php artisan app:diagnosticar-notificacao-global
+  C:\xampp\mysql\bin\mysqlcheck.exe -u root --all-databases --check
+  C:\xampp\mysql\bin\mysqldump.exe --all-databases > backup.sql
+
+
+================================================================================
+24. CONCLUSÃO
+================================================================================
+
+O projeto Localiza VIP é um painel Laravel funcional em ambiente local, com
+arquitetura madura (roles, créditos, API, pagamentos). Os principais riscos
+são: (1) instabilidade histórica do MySQL/InnoDB, (2) schema gerenciado
+parcialmente em runtime, (3) falha de SSL nas APIs públicas, e (4) backup
+não confirmado nesta sessão.
+
+O sistema OPEROU recentemente (logs de 13/06 com Master e Vendedor logados),
+mas possui débitos técnicos que causaram 42 erros registrados entre 09/06 e
+13/06.
+
+Nenhum arquivo do projeto, banco, .env ou XAMPP foi modificado nesta auditoria.
+
+================================================================================
+FIM DO RELATÓRIO
+================================================================================
