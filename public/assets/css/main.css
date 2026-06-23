@@ -4192,18 +4192,6 @@ ul.profile-about-list li.profile-about-list-buttons {
         right: 0;
     }
 
-    body.sidebar-hidden .page-content {
-        transform: translateX(260px);
-    }
-
-    body.sidebar-hidden .page-content {
-        margin-left: 0;
-    }
-
-    body.sidebar-hidden .page-header {
-        width: calc(100% - 56px);
-    }
-
     .page-footer {
         margin: 0 30px;
         width: calc(100% - 60px)

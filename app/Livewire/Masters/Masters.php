@@ -109,6 +109,13 @@ class Masters extends Component
         
         $this->rulesMasterStore();
 
+        $this->user['status'] = 'Ativado';
+
+        if (empty($this->user['login'])) {
+            $this->user['login'] = strstr((string) $this->user['email'], '@', true)
+                ?: (string) $this->user['email'];
+        }
+
         User::create($this->user)->syncRoles('Master');
         $this->alert('success', 'Cadastrado com Sucesso');
         $this->js('minimizarModal()');

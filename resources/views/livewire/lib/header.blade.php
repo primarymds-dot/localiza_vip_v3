@@ -11,7 +11,9 @@
     <div class="page-header">
         <nav class="navbar navbar-expand-lg d-flex justify-content-between">
             <div class="header-title flex-fill">
-                <a href="#" id="sidebar-toggle"><i data-feather="arrow-left"></i></a>
+                <a href="#" id="sidebar-toggle" class="sidebar-mobile-toggle" aria-label="Abrir menu de navegação" wire:ignore.self>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-menu" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </a>
                 @if ($role == 'Cliente')
                     <small class="text-success d-block">Saldo: R$ {{ number_format($saldo, 2, ',', '.') }}</small>
                     @if (auth()->user()->data_vencimento)

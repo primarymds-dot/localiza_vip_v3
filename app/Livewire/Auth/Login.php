@@ -425,7 +425,7 @@ class Login extends Component
             ];
         }
 
-        if ($role !== 'Vendedor' && $user->status === 'Desativado') {
+        if (! in_array($role, ['Vendedor', 'Master'], true) && $user->status === 'Desativado') {
             return [
                 'erro' => 'Usuário desativado. Contate o administrador do sistema.',
                 'user_id' => $user->id,

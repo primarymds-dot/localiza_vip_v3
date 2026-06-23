@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Masters\Masters;
 use App\Models\User;
 use App\Support\EnsureMasterUser;
 use App\Support\MasterRoleAccess;
 use App\Support\RolesCatalog;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -145,6 +147,60 @@ class MasterAuthenticationTest extends TestCase
         $this->assertSame($originalPassword, $other->password);
         $this->assertTrue($other->hasRole('Vendedor'));
         $this->assertFalse($other->hasRole('Master'));
+    }
+
+    public function test_new_master_created_via_panel_has_ativado_status_and_can_login(): void
+    {
+        RolesCatalog::seed();
+
+        $masterAdmin = EnsureMasterUser::run();
+
+        $this->actingAs($masterAdmin);
+
+        Livewire::test(Masters::class)
+            ->set('user', [
+                'nome' => 'Master Secundario',
+                'email' => 'master.secundario@teste.com',
+                'telefone' => '(11) 98888-7777',
+                'password' => 'SenhaForte123!',
+            ])
+            ->call('store')
+            ->assertHasNoErrors();
+
+        $novoMaster = User::where('email', 'master.secundario@teste.com')->first();
+
+        $this->assertNotNull($novoMaster);
+        $this->assertSame('Ativado', $novoMaster->status);
+        $this->assertTrue($novoMaster->hasRole('Master'));
+        $this->assertTrue(Hash::check('SenhaForte123!', (string) $novoMaster->password));
+
+        Auth::logout();
+
+        $this->assertTrue(Auth::attempt([
+            'email' => 'master.secundario@teste.com',
+            'password' => 'SenhaForte123!',
+        ]));
+    }
+
+    public function test_master_with_desativado_status_is_not_blocked_at_login(): void
+    {
+        RolesCatalog::seed();
+
+        $master = User::create([
+            'nome' => 'Master Legado',
+            'email' => 'master.legado@teste.com',
+            'login' => 'master.legado',
+            'password' => Hash::make('SenhaForte123!'),
+            'status' => 'Desativado',
+        ]);
+        $master->syncRoles('Master');
+
+        Auth::logout();
+
+        $this->assertTrue(Auth::attempt([
+            'email' => 'master.legado@teste.com',
+            'password' => 'SenhaForte123!',
+        ]));
     }
 
     public function test_master_can_access_admin_panel_routes(): void
